@@ -1,148 +1,128 @@
-# ChurnSense: Customer Churn Prediction & Model Monitoring
+# ChurnSense
 
-## Project Overview
+Customer churn prediction and model monitoring system built with Python, Scikit-learn, and FastAPI using the IBM Telco Customer Churn dataset (`Telco-Customer-Churn.csv`).
 
-ChurnSense is a comprehensive customer churn prediction and model monitoring system built with Python and FastAPI. The system provides:
+---
 
-- **Churn prediction** using machine learning models (Random Forest, etc.)
-- **Model explainability** using SHAP values
-- **Model monitoring** with drift detection
-- **REST API** for predictions and system health
+## Workflow at a Glance
+
+```text
+data/raw/Telco-Customer-Churn.csv
+        │
+        ▼  1. Load & clean raw types (src/data/load_data.py)
+        │
+        ▼  2. Stratified Train / Val / Test split (src/models/train.py)
+        │     • Test set (20%) is strictly held out
+        │     • Class imbalance assessed (~73.5% No / ~26.5% Yes)
+        │
+        ▼  3. Preprocess + Tune 3 models with 5-fold Stratified CV (GridSearchCV)
+        │     • Logistic Regression, Random Forest, Gradient Boosting
+        │     • Best model selected on Validation ROC-AUC
+        │
+        ▼  4. Persist artifacts via joblib (artifacts/)
+        │     • model.pkl (full preprocessing + classifier pipeline)
+        │     • best_estimator.pkl, model_config.pkl, selected_hyperparameters.pkl
+        │
+        ▼  5. Inference & API (src/models/predict.py, src/api/main.py)
+```
+
+---
+
+## Quick Start
+
+### 1. Setup Environment
+```bash
+git clone <repository-url>
+cd ChurnSense
+
+python -m venv .venv
+# Windows (PowerShell):
+.\.venv\Scripts\Activate.ps1
+# Linux / macOS:
+source .venv/bin/activate
+
+pip install -r requirements.txt
+cp .env.example .env
+```
+
+Place `Telco-Customer-Churn.csv` in `data/raw/`.
+
+### 2. Run Model Training
+Trains Logistic Regression, Random Forest, and Gradient Boosting using stratified 5-fold cross-validation, selects the best pipeline on the validation split, and saves artifacts to `artifacts/`:
+
+```bash
+python -m src.models.train
+```
+
+### 3. Run Sample Predictions
+```bash
+python -c "from src.data.load_data import load_data; from src.models.predict import predict_from_dataframe; df = load_data().head(5); print(predict_from_dataframe(df)[['customerID', 'churn_probability', 'churn_prediction', 'confidence']])"
+```
+
+### 4. Run Tests
+```bash
+pytest tests/test_prediction.py tests/test_training.py tests/test_preprocessing.py
+```
+
+### 5. Start the API
+```bash
+uvicorn src.api.main:app --host 0.0.0.0 --port 8000
+```
+- Docs: `http://localhost:8000/docs`
+- Health: `http://localhost:8000/health`
+
+Or with Docker:
+```bash
+docker-compose up --build
+```
+
+---
 
 ## Project Structure
 
-```
+```text
 ChurnSense/
-├── data/                   # Data directories
-│   ├── raw/               # Raw input data (not tracked in git)
-│   └── processed/         # Processed data for modeling
-├── notebooks/             # Jupyter notebooks for EDA
+├── config.py                      # Central paths, schema columns, split & CV settings
+├── eda_analysis.py                # Exploratory data analysis script
+├── pytest.ini                     # Pytest configuration
+├── requirements.txt               # Python dependencies
+├── Dockerfile / docker-compose.yml
+├── data/
+│   └── raw/Telco-Customer-Churn.csv
+├── notebooks/
 │   └── 01_eda.ipynb
-├── reports/               # Generated reports and figures
-│   └── figures/
-├── src/                   # Source code package
-│   ├── __init__.py
-│   ├── data/             # Data loading and preprocessing
-│   │   ├── __init__.py
-│   │   ├── load_data.py
-│   │   └── preprocess.py
-│   ├── features/         # Feature engineering
-│   │   ├── __init__.py
-│   │   └── build_features.py
-│   ├── models/           # Model training and evaluation
-│   │   ├── __init__.py
-│   │   ├── train.py
-│   │   ├── evaluate.py
-│   │   └── predict.py
-│   ├── explainability/   # SHAP explainability
-│   │   ├── __init__.py
-│   │   └── shap_explainer.py
-│   ├── monitoring/       # Drift monitoring
-│   │   └── drift.py
-│   └── api/              # FastAPI application
-│       ├── __init__.py
-│       ├── main.py
-│       └── schemas.py
-├── tests/                # pytest test suite
-│   ├── __init__.py
-│   ├── test_preprocessing.py
-│   ├── test_prediction.py
-│   └── test_api.py
-├── mlruns/               # MLflow tracking data
-├── artifacts/            # Trained models and outputs
-├── .env.example         # Environment variable examples
-├── .gitignore           # Git ignore rules
-├── requirements.txt     # Python dependencies
-├── Dockerfile           # Docker configuration
-└── docker-compose.yml   # Docker Compose for development
+├── reports/
+│   └── dataset_documentation.md
+├── artifacts/                     # Persisted model, estimator, config, hyperparams
+├── src/
+│   ├── data/
+│   │   ├── load_data.py           # CSV loading and type normalization
+│   │   └── preprocess.py          # Missing value handling, encoding, scaling
+│   ├── features/
+│   │   └── build_features.py      # Tenure category & charge ratio features
+│   ├── models/
+│   │   ├── train.py               # Stratified split, GridSearchCV tuning, joblib persistence
+│   │   ├── evaluate.py            # ROC-AUC, PRC-AUC, confusion matrix metrics
+│   │   └── predict.py             # Single, batch, and DataFrame inference
+│   ├── explainability/
+│   │   └── shap_explainer.py      # SHAP summary, beeswarm, dependence plots
+│   ├── monitoring/
+│   │   └── drift.py               # PSI-based dataset drift detection
+│   └── api/
+│       ├── main.py                # FastAPI app (`/` and `/health`)
+│       └── schemas.py             # Pydantic request/response schemas
+└── tests/
+    ├── test_preprocessing.py
+    ├── test_training.py
+    ├── test_prediction.py
+    └── test_api.py
 ```
 
-## Getting Started
-
-### Prerequisites
-
-- Python 3.11+
-- Docker (optional, for containerized deployment)
-
-### Installation
-
-1. **Clone the repository**
-   ```bash
-   git clone <repository-url>
-   cd ChurnSense
-   ```
-
-2. **Create a virtual environment**
-   ```bash
-   python -m venv .venv
-   source .venv/bin/activate  # On Windows: .venv\Scripts\activate
-   ```
-
-3. **Install dependencies**
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-4. **Set up environment variables**
-   ```bash
-   cp .env.example .env
-   # Edit .env with your configuration
-   ```
-
-5. **Run the application**
-   ```bash
-   # Using uvicorn directly
-   uvicorn src.api.main:app --host 0.0.0.0 --port 8000
-   
-   # Or using Docker Compose
-   docker-compose up --build
-   ```
-
-6. **Access the API**
-   - API documentation: http://localhost:8000/docs
-   - Health check: http://localhost:8000/health
-   - Root endpoint: http://localhost:8000/
-
-## API Endpoints
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/` | GET | Root endpoint with API status |
-| `/health` | GET | Health check |
-| `/predict` | POST | Single prediction (to be implemented) |
-| `/predict/batch` | POST | Batch predictions (to be implemented) |
-
-## Development
-
-### Running Tests
-```bash
-pytest tests/ -v
-```
-
-### Docker Development
-```bash
-# Build and start services
-docker-compose up --build
-
-# Stop services
-docker-compose down
-```
+---
 
 ## Configuration
 
-Key environment variables (see `.env.example`):
-- `APP_ENV`: Application environment (development/production)
-- `DEBUG`: Debug mode enabled
-- `PORT`: API server port
-- `MLFLOW_TRACKING_URI`: MLflow tracking server URI
-
-## Next Stages
-
-The following functionality will be implemented in subsequent stages:
-
-1. **Data ingestion** - Load and validate customer data from various sources
-2. **Model training** - Train and tune churn prediction models
-3. **API implementation** - Complete REST API with authentication and validation
-4. **SHAP explainability** - Generate SHAP plots and explanations for predictions
-5. **Drift monitoring** - Set up automated drift detection and alerting
-6. **Model versioning** - Track models with MLflow and manage model lifecycle
+Settings in `config.py` (overridable via `.env`):
+- `APP_ENV`, `DEBUG`, `PORT` — API runtime settings
+- `MLFLOW_TRACKING_URI`, `MLFLOW_ARTIFACT_ROOT` — MLflow tracking
+- `MODEL_RANDOM_STATE` (`42`), `MODEL_TEST_SIZE` (`0.2`), `MODEL_VAL_SIZE` (`0.2`), `CV_N_SPLITS` (`5`), `PRIMARY_SCORING_METRIC` (`roc_auc`)
