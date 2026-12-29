@@ -1,0 +1,43 @@
+# Python
+__pycache__/
+*.py[cov]
+*.pyo
+*.pyd
+.Python
+
+# Virtual environments
+venv/
+venv/
+.env
+env/
+ENV/
+
+# Distribution / packaging
+dist/
+build/
+*.egg-info/
+
+# MLflow
+mlruns/
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Data
+*.csv
+*.parquet
+*.hdf5
+*.hdf
+data/
+
+# Artifacts
+artifacts/
+
+# IDE specific
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# PyPI
+*.whl
