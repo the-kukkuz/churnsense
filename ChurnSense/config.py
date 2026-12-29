@@ -8,19 +8,33 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # Base directory - project root
-BASE_DIR = Path(__file__).resolve().parent.parent
+BASE_DIR = Path(__file__).resolve().parent
 
 # Data paths
 DATA_RAW_PATH = BASE_DIR / "data" / "raw"
 DATA_PROCESSED_PATH = BASE_DIR / "data" / "processed"
+ARTIFACTS_PATH = BASE_DIR / "artifacts"
+
+# Dataset schema settings
+TARGET_COLUMN = "Churn"
+ID_COLUMN = "customerID"
 
 # MLflow settings
 MLFLOW_TRACKING_URI = os.getenv("MLFLOW_TRACKING_URI", "http://localhost:5000")
-MLFLOW_ARTIFACT_ROOT = os.getenv("MLFLOW_ARTIFACT_ROOT", str(BASE_DIR / "artifacts"))
+MLFLOW_ARTIFACT_ROOT = os.getenv("MLFLOW_ARTIFACT_ROOT", str(ARTIFACTS_PATH))
 
-# Model settings
+# Model & splitting settings
 MODEL_RANDOM_STATE = 42
 MODEL_TEST_SIZE = 0.2
+MODEL_VAL_SIZE = 0.2  # Proportion of remaining train+val split used for validation
+CV_N_SPLITS = 5
+PRIMARY_SCORING_METRIC = "roc_auc"
+
+# Saved artifact paths
+BEST_MODEL_PATH = ARTIFACTS_PATH / "model.pkl"
+BEST_ESTIMATOR_PATH = ARTIFACTS_PATH / "best_estimator.pkl"
+MODEL_CONFIG_PATH = ARTIFACTS_PATH / "model_config.pkl"
+HYPERPARAMS_PATH = ARTIFACTS_PATH / "selected_hyperparameters.pkl"
 
 # API settings
 APP_ENV = os.getenv("APP_ENV", "development")

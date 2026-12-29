@@ -1,70 +1,89 @@
 """Tests for ChurnSense prediction module."""
 
+import joblib
 import numpy as np
 import pandas as pd
-from pathlib import Path
-from src.models.predict import predict_single, predict_batch, predict_from_dataframe
-from src.models.train import train_random_forest
+import pytest
+from sklearn.ensemble import RandomForestClassifier
 
-# Create and train a simple model for testing
+from src.models.predict import predict_batch, predict_from_dataframe, predict_single
+
+# Sample 3-feature training data for an isolated test model
 X_train_sample = np.array([[12, 70, 1], [24, 80, 0], [36, 90, 1]], dtype=float)
 y_train_sample = np.array([0, 1, 0])
 
-model = train_random_forest(X_train_sample, y_train_sample, n_estimators=10, random_state=42)
-
-# Test data
-SINGLE_CUSTOMER = {"customer_id": "C001", "tenure": 30.0, "monthly_charges": 95.0}
+SINGLE_CUSTOMER = {
+    "customer_id": "C001",
+    "tenure": 30.0,
+    "MonthlyCharges": 95.0,
+    "contract_type_encoded": 0,
+}
 BATCH_CUSTOMERS = [
-    {"customer_id": "C001", "tenure": 30.0, "monthly_charges": 95.0},
-    {"customer_id": "C002", "tenure": 12.0, "monthly_charges": 70.0},
+    {
+        "customer_id": "C001",
+        "tenure": 30.0,
+        "MonthlyCharges": 95.0,
+        "contract_type_encoded": 0,
+    },
+    {
+        "customer_id": "C002",
+        "tenure": 12.0,
+        "MonthlyCharges": 70.0,
+        "contract_type_encoded": 1,
+    },
 ]
 
-DATA_FOR_DF_PREDICT = pd.DataFrame({
-    "tenure": [12.0, 24.0, 36.0],
-    "MonthlyCharges": [70.0, 80.0, 90.0],
-    "contract_type_encoded": [0, 1, 0],
-})
+DATA_FOR_DF_PREDICT = pd.DataFrame(
+    {
+        "tenure": [12.0, 24.0, 36.0],
+        "MonthlyCharges": [70.0, 80.0, 90.0],
+        "contract_type_encoded": [0, 1, 0],
+    }
+)
 
 
-def test_predict_single():
+@pytest.fixture()
+def sample_model_path(tmp_path):
+    """Fit and persist a temporary model without overwriting production artifacts."""
+    clf = RandomForestClassifier(n_estimators=10, random_state=42)
+    clf.fit(X_train_sample, y_train_sample)
+    path = tmp_path / "test_model.pkl"
+    joblib.dump(clf, path)
+    return path, clf
+
+
+def test_predict_single(sample_model_path):
     """Test single prediction."""
+    _, model = sample_model_path
     result = predict_single(model, SINGLE_CUSTOMER)
-    
-    assert "churn_probability" in result, "Missing churn_probability in result"
-    assert "churn_prediction" in result, "Missing churn_prediction in result"
-    assert "confidence" in result, "Missing confidence in result"
-    assert 0 <= result["churn_probability"] <= 1, "Probability out of range"
-    assert result["churn_prediction"] in [0, 1], "Invalid prediction"
-    assert 0 <= result["confidence"] <= 1, "Confidence out of range"
-    print("✓ test_predict_single passed")
+
+    assert "churn_probability" in result
+    assert "churn_prediction" in result
+    assert "confidence" in result
+    assert 0 <= result["churn_probability"] <= 1
+    assert result["churn_prediction"] in [0, 1]
+    assert 0 <= result["confidence"] <= 1
 
 
-def test_predict_batch():
+def test_predict_batch(sample_model_path):
     """Test batch prediction."""
-    results = predict_batch(BATCH_CUSTOMERS)
-    
-    assert len(results) == len(BATCH_CUSTOMERS), "Batch size mismatch"
+    model_path, _ = sample_model_path
+    results = predict_batch(BATCH_CUSTOMERS, model_path=model_path)
+
+    assert len(results) == len(BATCH_CUSTOMERS)
     for result in results:
-        assert "customer_id" in result, "Missing customer_id in result"
-        assert "churn_probability" in result, "Missing churn_probability in result"
-        assert "churn_prediction" in result, "Missing churn_prediction in result"
-        assert "confidence" in result, "Missing confidence in result"
-    print("✓ test_predict_batch passed")
+        assert "customer_id" in result
+        assert "churn_probability" in result
+        assert "churn_prediction" in result
+        assert "confidence" in result
 
 
-def test_predict_from_dataframe():
+def test_predict_from_dataframe(sample_model_path):
     """Test prediction from DataFrame."""
-    results_df = predict_from_dataframe(DATA_FOR_DF_PREDICT)
-    
-    assert "churn_probability" in results_df.columns, "Missing churn_probability column"
-    assert "churn_prediction" in results_df.columns, "Missing churn_prediction column"
-    assert "confidence" in results_df.columns, "Missing confidence column"
-    assert len(results_df) == len(DATA_FOR_DF_PREDICT), "DataFrame row mismatch"
-    print("✓ test_predict_from_dataframe passed")
+    model_path, _ = sample_model_path
+    results_df = predict_from_dataframe(DATA_FOR_DF_PREDICT, model_path=model_path)
 
-
-if __name__ == "__main__":
-    test_predict_single()
-    test_predict_batch()
-    test_predict_from_dataframe()
-    print("\nAll prediction tests passed!")
+    assert "churn_probability" in results_df.columns
+    assert "churn_prediction" in results_df.columns
+    assert "confidence" in results_df.columns
+    assert len(results_df) == len(DATA_FOR_DF_PREDICT)

@@ -3,41 +3,45 @@
 Handles model predictions and batch prediction functionality.
 """
 
-import pandas as pd
-import numpy as np
 from pathlib import Path
-from src.models.train import load_model
-from src.api.schemas import CustomerFeatures, PredictionResult
+from typing import Any
 
-# Project base directory
-BASE_DIR = Path(__file__).resolve().parent.parent
+import numpy as np
+import pandas as pd
+
+from config import BEST_MODEL_PATH, ID_COLUMN
+from src.models.train import load_model
 
 # Model path
-MODEL_PATH = BASE_DIR / "artifacts" / "model.pkl"
+MODEL_PATH = BEST_MODEL_PATH
 
 
-def predict_single(model, customer_features: dict) -> dict:
-    """Make a single prediction using the trained model.
-    
-    Args:
-        model: Trained model object
-        customer_features: Dictionary of customer features
-        
-    Returns:
-        Dictionary with prediction results
-    """
-    # Convert to DataFrame with correct column order
-    # This assumes features are already engineered and scaled
-    features_array = np.array([list(customer_features.values())])
-    
-    # Make prediction
-    churn_probability = float(model.predict_proba(features_array)[0, 1])
-    churn_prediction = int(model.predict(features_array)[0])
-    
-    # Calculate confidence (margin between classes)
-    probabilities = model.predict_proba(features_array)[0]
-    confidence = float(max(probabilities))
-    
+def _prepare_features(model: Any, data: dict[str, Any] | pd.DataFrame) -> pd.DataFrame | np.ndarray:
+    """Prepare dict or DataFrame input to match the fitted model's expected format."""
+    id_keys = {"customer_id", ID_COLUMN}
+
+    if isinstance(data, dict):
+        cleaned = {k: v for k, v in data.items() if k not in id_keys}
+        if hasattr(model, "feature_names_in_"):
+            return pd.DataFrame([cleaned])
+        return np.array([list(cleaned.values())], dtype=float)
+
+    drop_cols = [c for c in id_keys if c in data.columns]
+    cleaned_df = data.drop(columns=drop_cols) if drop_cols else data
+    if hasattr(model, "feature_names_in_"):
+        return cleaned_df
+    return cleaned_df.to_numpy()
+
+
+def predict_single(model: Any, customer_features: dict[str, Any]) -> dict[str, float | int]:
+    """Make a single prediction using the trained model."""
+    features = _prepare_features(model, customer_features)
+
+    probabilities = model.predict_proba(features)[0]
+    churn_probability = float(probabilities[1])
+    churn_prediction = int(model.predict(features)[0])
+    confidence = float(np.max(probabilities))
+
     return {
         "churn_probability": churn_probability,
         "churn_prediction": churn_prediction,
@@ -45,47 +49,38 @@ def predict_single(model, customer_features: dict) -> dict:
     }
 
 
-def predict_batch(customers: list[dict]) -> list[dict]:
-    """Make batch predictions using the trained model.
-    
-    Args:
-        customers: List of dictionaries with customer features
-        
-    Returns:
-        List of prediction result dictionaries
-    """
-    # Load model
-    model = load_model(MODEL_PATH)
-    
+def predict_batch(
+    customers: list[dict[str, Any]],
+    model_path: Path | None = None,
+) -> list[dict[str, Any]]:
+    """Make batch predictions using the trained model."""
+    model = load_model(model_path or MODEL_PATH)
+
     results = []
     for customer_features in customers:
         result = predict_single(model, customer_features)
-        result["customer_id"] = customer_features.get("customer_id", "unknown")
+        result["customer_id"] = customer_features.get(
+            "customer_id", customer_features.get(ID_COLUMN, "unknown")
+        )
         results.append(result)
-    
+
     return results
 
 
-def predict_from_dataframe(df: pd.DataFrame) -> pd.DataFrame:
-    """Make predictions on a complete DataFrame.
-    
-    Args:
-        df: DataFrame with customer features (already preprocessed)
-        
-    Returns:
-        DataFrame with prediction columns added
-    """
-    # Load model
-    model = load_model(MODEL_PATH)
-    
-    # Make predictions
-    y_pred = model.predict(df)
-    y_pred_prob = model.predict_proba(df)[:, 1]
-    
-    # Create result DataFrame
+def predict_from_dataframe(
+    df: pd.DataFrame,
+    model_path: Path | None = None,
+) -> pd.DataFrame:
+    """Make predictions on a complete DataFrame."""
+    model = load_model(model_path or MODEL_PATH)
+    features = _prepare_features(model, df)
+
+    probabilities = model.predict_proba(features)
+    y_pred = model.predict(features)
+
     results_df = df.copy()
-    results_df["churn_probability"] = y_pred_prob
+    results_df["churn_probability"] = probabilities[:, 1]
     results_df["churn_prediction"] = y_pred
-    results_df["confidence"] = np.max(model.predict_proba(df), axis=1)
-    
+    results_df["confidence"] = np.max(probabilities, axis=1)
+
     return results_df
