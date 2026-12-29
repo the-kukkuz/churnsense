@@ -21,7 +21,7 @@ BATCH_CUSTOMERS = [
 
 DATA_FOR_DF_PREDICT = pd.DataFrame({
     "tenure": [12.0, 24.0, 36.0],
-    "monthly_charges": [70.0, 80.0, 90.0],
+    "MonthlyCharges": [70.0, 80.0, 90.0],
     "contract_type_encoded": [0, 1, 0],
 })
 

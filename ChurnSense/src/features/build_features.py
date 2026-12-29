@@ -53,7 +53,7 @@ def add_tenure_category_column(df: pd.DataFrame, tenure_column: str = "tenure") 
     return df
 
 
-def add_charge_frequency_ratio(df: pd.DataFrame, charge_column: str = "monthly_charges") -> pd.DataFrame:
+def add_charge_frequency_ratio(df: pd.DataFrame, charge_column: str = "MonthlyCharges") -> pd.DataFrame:
     """Add charge-to-tenure ratio feature.
     
     Args:
@@ -93,7 +93,7 @@ def engineer_features(df: pd.DataFrame) -> pd.DataFrame:
     df = add_charge_frequency_ratio(df)
     
     # Add total charges column (if not present)
-    if "total_charges" not in df.columns and "tenure" in df.columns and "monthly_charges" in df.columns:
-        df["total_charges"] = df["tenure"] * df["monthly_charges"]
+    if "TotalCharges" not in df.columns and "tenure" in df.columns and "MonthlyCharges" in df.columns:
+        df["TotalCharges"] = df["tenure"] * df["MonthlyCharges"]
     
     return df

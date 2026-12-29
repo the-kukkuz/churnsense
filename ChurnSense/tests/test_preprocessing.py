@@ -3,16 +3,17 @@
 import pandas as pd
 import numpy as np
 from pathlib import Path
+from src.data.load_data import load_telco_churn
 from src.data.preprocess import preprocess, handle_missing_values, encode_categorical_features, split_data
 
 # Sample data
 DATA = pd.DataFrame({
-    "customer_id": [1, 2, 3, 4, 5, 6, 7, 8],
+    "customerID": [1, 2, 3, 4, 5, 6, 7, 8],
     "tenure": [12.0, 24.0, 36.0, 48.0, 60.0, 5.0, 18.0, 30.0],
-    "monthly_charges": [70.0, 80.0, 90.0, 100.0, 120.0, 65.0, 75.0, 95.0],
-    "contract_type": ["Month-to-month", "One year", "Two year", "Month-to-month", 
-                      "One year", "Month-to-month", "Two year", "Month-to-month"],
-    "churn": [1, 0, 0, 1, 0, 1, 0, 1],
+    "MonthlyCharges": [70.0, 80.0, 90.0, 100.0, 120.0, 65.0, 75.0, 95.0],
+    "Contract": ["Month-to-month", "One year", "Two year", "Month-to-month", 
+                 "One year", "Month-to-month", "Two year", "Month-to-month"],
+    "Churn": [1, 0, 0, 1, 0, 1, 0, 1],
 })
 
 
@@ -20,7 +21,7 @@ def test_handle_missing_values():
     """Test missing value handling."""
     df_with_nan = DATA.copy()
     df_with_nan.loc[0, "tenure"] = np.nan
-    df_with_nan.loc[1, "monthly_charges"] = np.nan
+    df_with_nan.loc[1, "MonthlyCharges"] = np.nan
     
     result = handle_missing_values(df_with_nan)
     
@@ -34,14 +35,14 @@ def test_encode_categorical_features():
     df_encoded, le_dict = encode_categorical_features(DATA.copy())
     
     # Categorical columns should be encoded (no object dtypes remaining)
-    categorical_cols = ["contract_type"]
-    assert df_encoded["contract_type"].dtype != object, "Categorical not encoded"
+    categorical_cols = ["Contract"]
+    assert df_encoded["Contract"].dtype != object, "Categorical not encoded"
     print("✓ test_encode_categorical_features passed")
 
 
 def test_split_data():
     """Test data splitting."""
-    X_train, X_test, y_train, y_test = split_data(DATA, target_column="churn")
+    X_train, X_test, y_train, y_test = split_data(DATA, target_column="Churn")
     
     # Check shapes
     assert len(X_train) + len(X_test) == len(DATA), "Train + test doesn't equal original"
@@ -58,7 +59,7 @@ def test_split_data():
 def test_preprocess_pipeline():
     """Test the full preprocessing pipeline."""
     X_train, X_test, y_train, y_test, scaler, le_dict = preprocess(
-        DATA, target_column="churn", test_size=0.25, random_state=42
+        DATA, target_column="Churn", test_size=0.25, random_state=42
     )
     
     # Check that data was split
@@ -70,9 +71,19 @@ def test_preprocess_pipeline():
     print("✓ test_preprocess_pipeline passed")
 
 
+def test_load_telco_churn():
+    """Test loading the Telco Customer Churn CSV with expected headers."""
+    df = load_telco_churn()
+    assert not df.empty, "Loaded DataFrame is empty"
+    assert "Churn" in df.columns, "Expected 'Churn' column in loaded DataFrame"
+    assert set(df["Churn"].dropna().unique()).issubset({0, 1}), "Churn target not binary"
+    print("✓ test_load_telco_churn passed")
+
+
 if __name__ == "__main__":
     test_handle_missing_values()
     test_encode_categorical_features()
     test_split_data()
     test_preprocess_pipeline()
+    test_load_telco_churn()
     print("\nAll preprocessing tests passed!")
