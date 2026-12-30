@@ -53,3 +53,7 @@ artifacts/
 
 # PyPI
 *.whl
+
+# Frontend
+frontend/node_modules/
+frontend/dist/
