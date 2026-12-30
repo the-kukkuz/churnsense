@@ -46,6 +46,8 @@ HYPERPARAMS_PATH = ARTIFACTS_PATH / "selected_hyperparameters.pkl"
 APP_ENV = os.getenv("APP_ENV", "development")
 DEBUG = os.getenv("DEBUG", "True").lower() == "true"
 PORT = int(os.getenv("PORT", "8000"))
+RISK_LOW_THRESHOLD = float(os.getenv("RISK_LOW_THRESHOLD", "0.33"))
+RISK_HIGH_THRESHOLD = float(os.getenv("RISK_HIGH_THRESHOLD", "0.66"))
 
 # Paths (use environment variables or defaults)
 RAW_DATA_FILE = os.getenv("RAW_DATA_FILE", None)
