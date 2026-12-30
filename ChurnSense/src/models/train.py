@@ -10,6 +10,8 @@ from pathlib import Path
 from typing import Any
 
 import joblib
+import mlflow
+import mlflow.sklearn
 import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
@@ -28,6 +30,10 @@ from config import (
     CV_N_SPLITS,
     HYPERPARAMS_PATH,
     ID_COLUMN,
+    MLFLOW_EXPERIMENT_NAME,
+    MLFLOW_MODEL_ALIAS,
+    MLFLOW_REGISTERED_MODEL_NAME,
+    MLFLOW_TRACKING_URI,
     MODEL_CONFIG_PATH,
     MODEL_RANDOM_STATE,
     MODEL_TEST_SIZE,
@@ -259,12 +265,139 @@ def save_training_artifacts(
     }
 
 
+def log_model_run_to_mlflow(
+    result: dict[str, Any],
+    imbalance_report: dict[str, Any],
+    train_rows: int,
+    val_rows: int,
+    test_rows_held_out: int,
+    cv_splits: int,
+    scoring: str,
+    random_state: int,
+    experiment_name: str = MLFLOW_EXPERIMENT_NAME,
+    tracking_uri: str = MLFLOW_TRACKING_URI,
+    is_selected: bool = False,
+    saved_paths: dict[str, Path] | None = None,
+) -> str:
+    """Log a single candidate model run to MLflow without any customer PII."""
+    mlflow.set_tracking_uri(tracking_uri)
+    mlflow.set_experiment(experiment_name)
+
+    algorithm_name = type(result["best_estimator"]).__name__
+    with mlflow.start_run(run_name=result["model_name"]) as run:
+        mlflow.set_tags(
+            {
+                "experiment_name": experiment_name,
+                "model_name": result["model_name"],
+                "model_algorithm": algorithm_name,
+                "selected_best": str(is_selected),
+            }
+        )
+
+        params_to_log: dict[str, Any] = {
+            "model_name": result["model_name"],
+            "algorithm": algorithm_name,
+            "cv_n_splits": cv_splits,
+            "scoring_metric": scoring,
+            "random_state": random_state,
+            "train_rows": train_rows,
+            "val_rows": val_rows,
+            "test_rows_held_out": test_rows_held_out,
+            "imbalance_ratio": imbalance_report["imbalance_ratio"],
+            "use_resampling": imbalance_report["use_resampling"],
+        }
+        for key, val in result["best_params"].items():
+            params_to_log[key] = "None" if val is None else val
+        mlflow.log_params(params_to_log)
+
+        mlflow.log_metrics(
+            {
+                f"cv_{scoring}": result["cv_best_score"],
+                "val_roc_auc": result["val_roc_auc"],
+                "val_f1": result["val_f1"],
+                "val_precision": result["val_precision"],
+                "val_recall": result["val_recall"],
+                "training_duration_seconds": result["duration_seconds"],
+            }
+        )
+
+        mlflow.sklearn.log_model(result["best_pipeline"], name="model")
+        if is_selected and saved_paths:
+            for artifact_path in saved_paths.values():
+                if Path(artifact_path).exists():
+                    mlflow.log_artifact(str(artifact_path), artifact_path="persisted_artifacts")
+
+        return run.info.run_id
+
+
+def register_selected_model(
+    run_id: str,
+    registered_model_name: str = MLFLOW_REGISTERED_MODEL_NAME,
+    alias: str = MLFLOW_MODEL_ALIAS,
+    tracking_uri: str = MLFLOW_TRACKING_URI,
+    metrics: dict[str, float] | None = None,
+    params: dict[str, Any] | None = None,
+) -> dict[str, Any]:
+    """Register the selected pipeline run in MLflow Model Registry under a non-production alias."""
+    if alias.lower() in {"prod", "production"}:
+        raise ValueError("Do not register unverified models directly as production-ready.")
+
+    mlflow.set_tracking_uri(tracking_uri)
+    client = mlflow.tracking.MlflowClient(tracking_uri=tracking_uri)
+
+    model_version = mlflow.register_model(
+        model_uri=f"runs:/{run_id}/model",
+        name=registered_model_name,
+    )
+    version = str(model_version.version)
+
+    client.set_model_version_tag(registered_model_name, version, "run_id", run_id)
+    if metrics:
+        for key, val in metrics.items():
+            client.set_model_version_tag(registered_model_name, version, f"metric_{key}", f"{val:.4f}")
+    if params:
+        for key, val in params.items():
+            client.set_model_version_tag(registered_model_name, version, f"param_{key}", str(val))
+
+    client.set_registered_model_alias(registered_model_name, alias, version)
+
+    return {
+        "registered_model_name": registered_model_name,
+        "version": version,
+        "alias": alias,
+        "run_id": run_id,
+        "model_uri": f"models:/{registered_model_name}@{alias}",
+    }
+
+
+def load_registered_model(
+    registered_model_name: str = MLFLOW_REGISTERED_MODEL_NAME,
+    alias: str | None = MLFLOW_MODEL_ALIAS,
+    version: str | None = None,
+    tracking_uri: str = MLFLOW_TRACKING_URI,
+) -> Any:
+    """Reproducibly load a registered preprocessing+model pipeline by alias or version."""
+    mlflow.set_tracking_uri(tracking_uri)
+    if version is not None:
+        uri = f"models:/{registered_model_name}/{version}"
+    elif alias is not None:
+        uri = f"models:/{registered_model_name}@{alias}"
+    else:
+        raise ValueError("Either alias or version must be provided.")
+    return mlflow.sklearn.load_model(uri)
+
+
 def run_training_pipeline(
     filename: str = "Telco-Customer-Churn.csv",
     random_state: int = MODEL_RANDOM_STATE,
     cv_splits: int = CV_N_SPLITS,
     scoring: str = PRIMARY_SCORING_METRIC,
     artifacts_dir: Path = ARTIFACTS_PATH,
+    track_mlflow: bool = True,
+    experiment_name: str = MLFLOW_EXPERIMENT_NAME,
+    tracking_uri: str = MLFLOW_TRACKING_URI,
+    registered_model_name: str = MLFLOW_REGISTERED_MODEL_NAME,
+    model_alias: str = MLFLOW_MODEL_ALIAS,
 ) -> dict[str, Any]:
     """Execute the full training, tuning, validation selection, and persistence pipeline."""
     total_start = time.perf_counter()
@@ -326,6 +459,54 @@ def run_training_pipeline(
         artifacts_dir=artifacts_dir,
     )
 
+    mlflow_runs: dict[str, str] = {}
+    registration_info: dict[str, Any] | None = None
+    if track_mlflow:
+        for res in results:
+            is_selected = res["model_name"] == best_result["model_name"]
+            run_id = log_model_run_to_mlflow(
+                result=res,
+                imbalance_report=imbalance_report,
+                train_rows=len(X_train),
+                val_rows=len(X_val),
+                test_rows_held_out=len(_X_test),
+                cv_splits=cv_splits,
+                scoring=scoring,
+                random_state=random_state,
+                experiment_name=experiment_name,
+                tracking_uri=tracking_uri,
+                is_selected=is_selected,
+                saved_paths=saved_paths if is_selected else None,
+            )
+            mlflow_runs[res["model_name"]] = run_id
+
+        best_run_id = mlflow_runs[best_result["model_name"]]
+        registration_info = register_selected_model(
+            run_id=best_run_id,
+            registered_model_name=registered_model_name,
+            alias=model_alias,
+            tracking_uri=tracking_uri,
+            metrics={
+                f"cv_{scoring}": best_result["cv_best_score"],
+                "val_roc_auc": best_result["val_roc_auc"],
+                "val_f1": best_result["val_f1"],
+            },
+            params=best_result["best_params"],
+        )
+
+        # Verify registered pipeline loads reproducibly and produces predictions
+        registered_pipeline = load_registered_model(
+            registered_model_name=registered_model_name,
+            alias=model_alias,
+            tracking_uri=tracking_uri,
+        )
+        sample_X = X_val.head(3)
+        sample_probs = registered_pipeline.predict_proba(sample_X)[:, 1]
+        registration_info["verified_sample_predictions"] = [float(p) for p in sample_probs]
+
+        model_config["registered_model"] = registration_info
+        joblib.dump(model_config, saved_paths["config_path"])
+
     total_duration = round(time.perf_counter() - total_start, 3)
 
     return {
@@ -333,6 +514,9 @@ def run_training_pipeline(
         "best_result": best_result,
         "imbalance_report": imbalance_report,
         "saved_paths": saved_paths,
+        "mlflow_experiment": experiment_name if track_mlflow else None,
+        "mlflow_runs": mlflow_runs,
+        "registration_info": registration_info,
         "total_duration_seconds": total_duration,
     }
 
@@ -389,5 +573,7 @@ if __name__ == "__main__":
             f"Duration={res['duration_seconds']}s, Params={res['best_params']}"
         )
     print(f"\nSelected Best Model: {summary['best_result']['model_name']}")
+    if summary.get("registration_info"):
+        print("Registered Model:", summary["registration_info"])
     print(f"Total Duration: {summary['total_duration_seconds']}s")
     print("Saved Artifacts:", {k: str(v) for k, v in summary["saved_paths"].items()})

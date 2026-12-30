@@ -20,8 +20,14 @@ TARGET_COLUMN = "Churn"
 ID_COLUMN = "customerID"
 
 # MLflow settings
-MLFLOW_TRACKING_URI = os.getenv("MLFLOW_TRACKING_URI", "http://localhost:5000")
-MLFLOW_ARTIFACT_ROOT = os.getenv("MLFLOW_ARTIFACT_ROOT", str(ARTIFACTS_PATH))
+MLFLOW_EXPERIMENT_NAME = os.getenv("MLFLOW_EXPERIMENT_NAME", "ChurnSense-Churn-Prediction")
+MLFLOW_REGISTERED_MODEL_NAME = os.getenv("MLFLOW_REGISTERED_MODEL_NAME", "ChurnSense-Churn-Classifier")
+MLFLOW_MODEL_ALIAS = os.getenv("MLFLOW_MODEL_ALIAS", "candidate")
+MLFLOW_TRACKING_URI = os.getenv(
+    "MLFLOW_TRACKING_URI",
+    (BASE_DIR / "mlruns_store").as_uri(),
+)
+MLFLOW_ARTIFACT_ROOT = os.getenv("MLFLOW_ARTIFACT_ROOT", str(BASE_DIR / "mlartifacts"))
 
 # Model & splitting settings
 MODEL_RANDOM_STATE = 42

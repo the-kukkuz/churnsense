@@ -1,6 +1,7 @@
 """Tests for ChurnSense model training pipeline."""
 
 import joblib
+import mlflow
 import numpy as np
 import pandas as pd
 from sklearn.model_selection import StratifiedKFold
@@ -9,6 +10,9 @@ from src.models.train import (
     analyze_class_imbalance,
     build_preprocessor,
     get_model_specs,
+    load_registered_model,
+    log_model_run_to_mlflow,
+    register_selected_model,
     save_training_artifacts,
     split_train_val_test,
     tune_and_select_model,
@@ -109,3 +113,72 @@ def test_tune_and_save_all_three_models(tmp_path):
         assert path.exists()
         loaded = joblib.load(path)
         assert loaded is not None
+
+
+def test_mlflow_logging_per_model_run(tmp_path):
+    """Verify MLflow logs each model as a separate run without customer PII."""
+    df = _make_sample_df(60)
+    X_train, X_val, X_test, y_train, y_val, _y_test = split_train_val_test(
+        df, test_size=0.2, val_size=0.25, random_state=42
+    )
+    preprocessor = build_preprocessor(X_train)
+    cv = StratifiedKFold(n_splits=2, shuffle=True, random_state=42)
+    spec = get_model_specs(random_state=42)["logistic_regression"]
+
+    res = tune_and_select_model(
+        model_name="logistic_regression",
+        estimator=spec["estimator"],
+        param_grid={"classifier__C": [1.0]},
+        preprocessor=preprocessor,
+        X_train=X_train,
+        y_train=y_train,
+        X_val=X_val,
+        y_val=y_val,
+        cv=cv,
+        scoring="roc_auc",
+    )
+
+    tracking_uri = (tmp_path / "mlruns_test").as_uri()
+    exp_name = "Test-ChurnSense-Experiment"
+    run_id = log_model_run_to_mlflow(
+        result=res,
+        imbalance_report=analyze_class_imbalance(y_train),
+        train_rows=len(X_train),
+        val_rows=len(X_val),
+        test_rows_held_out=len(X_test),
+        cv_splits=2,
+        scoring="roc_auc",
+        random_state=42,
+        experiment_name=exp_name,
+        tracking_uri=tracking_uri,
+        is_selected=True,
+    )
+
+    client = mlflow.tracking.MlflowClient(tracking_uri=tracking_uri)
+    run = client.get_run(run_id)
+    assert run.data.tags["model_algorithm"] == "LogisticRegression"
+    assert "cv_roc_auc" in run.data.metrics
+    assert "val_roc_auc" in run.data.metrics
+    assert "training_duration_seconds" in run.data.metrics
+    assert "customerID" not in run.data.params
+
+    reg_info = register_selected_model(
+        run_id=run_id,
+        registered_model_name="Test-ChurnSense-Model",
+        alias="candidate",
+        tracking_uri=tracking_uri,
+        metrics={"val_roc_auc": res["val_roc_auc"]},
+        params=res["best_params"],
+    )
+    assert reg_info["version"] == "1"
+    assert reg_info["alias"] == "candidate"
+    assert reg_info["run_id"] == run_id
+
+    loaded_pipeline = load_registered_model(
+        registered_model_name="Test-ChurnSense-Model",
+        alias="candidate",
+        tracking_uri=tracking_uri,
+    )
+    probs = loaded_pipeline.predict_proba(X_val.head(3))[:, 1]
+    assert len(probs) == 3
+    assert all(0.0 <= float(p) <= 1.0 for p in probs)

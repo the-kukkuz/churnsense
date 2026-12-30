@@ -1,24 +1,36 @@
 # Python
 __pycache__/
-*.py[cov]
+*.py[cod]
+*$py.class
 *.pyo
 *.pyd
 .Python
 
 # Virtual environments
+.venv/
 venv/
-venv/
-.env
 env/
 ENV/
+
+# Secrets & environment files
+.env
+.env.*
+!.env.example
+
+# Testing & logs
+.pytest_cache/
+*.log
 
 # Distribution / packaging
 dist/
 build/
 *.egg-info/
 
-# MLflow
+# MLflow local tracking
 mlruns/
+mlruns_store/
+mlartifacts/
+mlflow.db
 
 # Jupyter
 .ipynb_checkpoints/
