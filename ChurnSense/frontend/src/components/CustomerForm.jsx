@@ -2,13 +2,10 @@ import { useState } from "react";
 
 export const DEFAULT_CUSTOMER_FORM = {
   customerID: "",
-  gender: "Female",
   SeniorCitizen: 0,
   Partner: "No",
   Dependents: "No",
   tenure: 1,
-  PhoneService: "Yes",
-  MultipleLines: "No",
   InternetService: "Fiber optic",
   OnlineSecurity: "No",
   OnlineBackup: "No",
@@ -20,7 +17,6 @@ export const DEFAULT_CUSTOMER_FORM = {
   PaperlessBilling: "Yes",
   PaymentMethod: "Electronic check",
   MonthlyCharges: 95.5,
-  TotalCharges: 95.5,
 };
 
 const INTERNET_FIELDS = [
@@ -77,9 +73,6 @@ export default function CustomerForm({
 
     setForm((prev) => {
       const next = { ...prev, [name]: value };
-      if (name === "PhoneService") {
-        next.MultipleLines = value === "No" ? "No phone service" : "No";
-      }
       if (name === "InternetService") {
         const defaultVal = value === "No" ? "No internet service" : "No";
         INTERNET_FIELDS.forEach((field) => {
@@ -96,10 +89,6 @@ export default function CustomerForm({
 
     const tenureNum = Number(form.tenure);
     const monthlyNum = Number(form.MonthlyCharges);
-    const totalNum =
-      form.TotalCharges === "" || form.TotalCharges === null
-        ? null
-        : Number(form.TotalCharges);
 
     if (Number.isNaN(tenureNum) || tenureNum < 0) {
       setValidationError("Tenure must be a non-negative number.");
@@ -109,10 +98,6 @@ export default function CustomerForm({
       setValidationError("MonthlyCharges must be a non-negative number.");
       return;
     }
-    if (totalNum !== null && (Number.isNaN(totalNum) || totalNum < 0)) {
-      setValidationError("TotalCharges must be empty or a non-negative number.");
-      return;
-    }
 
     onSubmit({
       ...form,
@@ -120,11 +105,9 @@ export default function CustomerForm({
       SeniorCitizen: Number(form.SeniorCitizen),
       tenure: tenureNum,
       MonthlyCharges: monthlyNum,
-      TotalCharges: totalNum,
     });
   };
 
-  const hasPhone = form.PhoneService === "Yes";
   const hasInternet = form.InternetService !== "No";
 
   return (
@@ -149,14 +132,6 @@ export default function CustomerForm({
             className={INPUT_CLASS}
           />
         </label>
-
-        <SelectField
-          label="Gender"
-          name="gender"
-          value={form.gender}
-          options={["Female", "Male"]}
-          onChange={handleChange}
-        />
 
         <SelectField
           label="Senior Citizen"
@@ -200,23 +175,6 @@ export default function CustomerForm({
             className={INPUT_CLASS}
           />
         </label>
-
-        <SelectField
-          label="Phone Service"
-          name="PhoneService"
-          value={form.PhoneService}
-          options={["Yes", "No"]}
-          onChange={handleChange}
-        />
-
-        <SelectField
-          label="Multiple Lines"
-          name="MultipleLines"
-          value={form.MultipleLines}
-          options={hasPhone ? ["Yes", "No"] : ["No phone service"]}
-          onChange={handleChange}
-          disabled={!hasPhone}
-        />
 
         <SelectField
           label="Internet Service"
@@ -279,22 +237,6 @@ export default function CustomerForm({
             required
             value={form.MonthlyCharges}
             onChange={handleChange}
-            className={INPUT_CLASS}
-          />
-        </label>
-
-        <label className="block">
-          <span className="mb-1 block text-xs font-medium text-white/80">
-            Total Charges ($ — optional)
-          </span>
-          <input
-            type="number"
-            name="TotalCharges"
-            min="0"
-            step="0.01"
-            value={form.TotalCharges ?? ""}
-            onChange={handleChange}
-            placeholder="Leave blank if new customer"
             className={INPUT_CLASS}
           />
         </label>

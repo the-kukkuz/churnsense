@@ -11,13 +11,10 @@ from src.explainability.shap_explainer import (
 
 HIGH_RISK_CUSTOMER = {
     "customerID": "TEST-HIGH-001",
-    "gender": "Female",
     "SeniorCitizen": 0,
     "Partner": "No",
     "Dependents": "No",
     "tenure": 1,
-    "PhoneService": "Yes",
-    "MultipleLines": "No",
     "InternetService": "Fiber optic",
     "OnlineSecurity": "No",
     "OnlineBackup": "No",
@@ -29,18 +26,14 @@ HIGH_RISK_CUSTOMER = {
     "PaperlessBilling": "Yes",
     "PaymentMethod": "Electronic check",
     "MonthlyCharges": 95.5,
-    "TotalCharges": 95.5,
 }
 
 LOW_RISK_CUSTOMER = {
     "customerID": "TEST-LOW-002",
-    "gender": "Male",
     "SeniorCitizen": 0,
     "Partner": "Yes",
     "Dependents": "Yes",
     "tenure": 65,
-    "PhoneService": "Yes",
-    "MultipleLines": "Yes",
     "InternetService": "DSL",
     "OnlineSecurity": "Yes",
     "OnlineBackup": "Yes",
@@ -52,7 +45,6 @@ LOW_RISK_CUSTOMER = {
     "PaperlessBilling": "No",
     "PaymentMethod": "Bank transfer (automatic)",
     "MonthlyCharges": 60.0,
-    "TotalCharges": 3900.0,
 }
 
 

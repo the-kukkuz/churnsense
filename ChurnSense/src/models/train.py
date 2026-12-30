@@ -28,6 +28,7 @@ from config import (
     BEST_ESTIMATOR_PATH,
     BEST_MODEL_PATH,
     CV_N_SPLITS,
+    DROP_COLUMNS,
     HYPERPARAMS_PATH,
     ID_COLUMN,
     MLFLOW_EXPERIMENT_NAME,
@@ -58,6 +59,7 @@ def split_train_val_test(
     df: pd.DataFrame,
     target_column: str = TARGET_COLUMN,
     id_column: str = ID_COLUMN,
+    drop_columns: tuple[str, ...] = DROP_COLUMNS,
     test_size: float = MODEL_TEST_SIZE,
     val_size: float = MODEL_VAL_SIZE,
     random_state: int = MODEL_RANDOM_STATE,
@@ -71,8 +73,9 @@ def split_train_val_test(
         raise ValueError(f"Target column '{target_column}' not found in DataFrame")
 
     working_df = df.dropna(subset=[target_column]).copy()
-    if id_column and id_column in working_df.columns:
-        working_df = working_df.drop(columns=[id_column])
+    cols_to_drop = [col for col in set(drop_columns) | ({id_column} if id_column else set()) if col in working_df.columns]
+    if cols_to_drop:
+        working_df = working_df.drop(columns=cols_to_drop)
 
     X = working_df.drop(columns=[target_column])
     y = working_df[target_column].astype(int)

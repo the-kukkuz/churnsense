@@ -18,6 +18,13 @@ ARTIFACTS_PATH = BASE_DIR / "artifacts"
 # Dataset schema settings
 TARGET_COLUMN = "Churn"
 ID_COLUMN = "customerID"
+DROP_COLUMNS = (
+    ID_COLUMN,
+    "gender",
+    "PhoneService",
+    "MultipleLines",
+    "TotalCharges",
+)
 
 # MLflow settings
 MLFLOW_EXPERIMENT_NAME = os.getenv("MLFLOW_EXPERIMENT_NAME", "ChurnSense-Churn-Prediction")

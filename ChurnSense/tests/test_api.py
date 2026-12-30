@@ -7,13 +7,10 @@ from src.api.schemas import BatchPredictionRequest, CustomerFeatures, Prediction
 
 VALID_HIGH_RISK_PAYLOAD = {
     "customerID": "API-001",
-    "gender": "Female",
     "SeniorCitizen": 0,
     "Partner": "No",
     "Dependents": "No",
     "tenure": 1,
-    "PhoneService": "Yes",
-    "MultipleLines": "No",
     "InternetService": "Fiber optic",
     "OnlineSecurity": "No",
     "OnlineBackup": "No",
@@ -25,18 +22,14 @@ VALID_HIGH_RISK_PAYLOAD = {
     "PaperlessBilling": "Yes",
     "PaymentMethod": "Electronic check",
     "MonthlyCharges": 95.5,
-    "TotalCharges": 95.5,
 }
 
 VALID_LOW_RISK_PAYLOAD = {
     "customerID": "API-002",
-    "gender": "Male",
     "SeniorCitizen": 0,
     "Partner": "Yes",
     "Dependents": "Yes",
     "tenure": 65,
-    "PhoneService": "Yes",
-    "MultipleLines": "Yes",
     "InternetService": "DSL",
     "OnlineSecurity": "Yes",
     "OnlineBackup": "Yes",
@@ -48,7 +41,6 @@ VALID_LOW_RISK_PAYLOAD = {
     "PaperlessBilling": "No",
     "PaymentMethod": "Bank transfer (automatic)",
     "MonthlyCharges": 60.0,
-    "TotalCharges": 3900.0,
 }
 
 
@@ -155,7 +147,7 @@ def test_predict_endpoint_valid_customers():
         assert high_data["customer_id"] == "API-001"
         assert high_data["predicted_churn"] == 1
         assert high_data["risk_category"] == "High"
-        assert high_data["model_version"] == "1"
+        assert high_data["model_version"] in {"1", "2"}
         assert 0.0 <= high_data["churn_probability"] <= 1.0
 
         low_resp = client.post("/predict", json=VALID_LOW_RISK_PAYLOAD)
@@ -217,7 +209,7 @@ def test_explain_endpoint():
         assert len(data["positive_contributions"]) > 0
         assert all(item["shap_value"] > 0 for item in data["positive_contributions"])
         assert all(item["shap_value"] < 0 for item in data["negative_contributions"])
-        assert data["model_version"] == "1"
+        assert data["model_version"] in {"1", "2"}
 
         bad_resp = client.post(
             "/explain",

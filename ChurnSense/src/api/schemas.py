@@ -17,7 +17,7 @@ INTERNET_DEPENDENT_FIELDS = (
 
 
 class TelcoCustomerInput(BaseModel):
-    """Raw customer input matching the exact feature names and types of the trained pipeline."""
+    """Raw customer input matching the exact 15 features expected by the trained pipeline."""
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
@@ -25,9 +25,8 @@ class TelcoCustomerInput(BaseModel):
         default=None,
         min_length=1,
         max_length=64,
-        description="Optional customer identifier",
+        description="Optional customer identifier (passed through in API response only)",
     )
-    gender: Literal["Female", "Male"]
     SeniorCitizen: StrictInt = Field(
         ...,
         ge=0,
@@ -42,8 +41,6 @@ class TelcoCustomerInput(BaseModel):
         allow_inf_nan=False,
         description="Number of months the customer has stayed",
     )
-    PhoneService: YesNo
-    MultipleLines: Literal["Yes", "No", "No phone service"]
     InternetService: Literal["DSL", "Fiber optic", "No"]
     OnlineSecurity: InternetDependent
     OnlineBackup: InternetDependent
@@ -65,14 +62,8 @@ class TelcoCustomerInput(BaseModel):
         allow_inf_nan=False,
         description="Monthly amount charged to customer",
     )
-    TotalCharges: Optional[float] = Field(
-        default=None,
-        ge=0,
-        allow_inf_nan=False,
-        description="Total amount charged to customer",
-    )
 
-    @field_validator("tenure", "MonthlyCharges", "TotalCharges", mode="before")
+    @field_validator("tenure", "MonthlyCharges", mode="before")
     @classmethod
     def reject_booleans_for_numeric_fields(cls, value):
         """Prevent Python booleans from coercing to 0.0/1.0 in numeric fields."""
@@ -82,12 +73,7 @@ class TelcoCustomerInput(BaseModel):
 
     @model_validator(mode="after")
     def validate_service_consistency(self):
-        """Enforce Telco dataset consistency rules for phone and internet sub-services."""
-        if self.PhoneService == "No" and self.MultipleLines != "No phone service":
-            raise ValueError("MultipleLines must be 'No phone service' when PhoneService is 'No'.")
-        if self.PhoneService == "Yes" and self.MultipleLines == "No phone service":
-            raise ValueError("MultipleLines cannot be 'No phone service' when PhoneService is 'Yes'.")
-
+        """Enforce Telco dataset consistency rules for internet sub-services."""
         if self.InternetService == "No":
             invalid_fields = [
                 field for field in INTERNET_DEPENDENT_FIELDS if getattr(self, field) != "No internet service"
@@ -108,6 +94,14 @@ class TelcoCustomerInput(BaseModel):
         return self
 
 
+class ShapFeatureContribution(BaseModel):
+    """Individual feature SHAP contribution."""
+
+    feature: str
+    shap_value: float
+    transformed_value: float
+
+
 class ChurnPredictionResponse(BaseModel):
     """Response schema for POST /predict."""
 
@@ -116,14 +110,6 @@ class ChurnPredictionResponse(BaseModel):
     churn_probability: float = Field(..., ge=0, le=1, description="Predicted probability of churn")
     risk_category: Literal["Low", "Medium", "High"] = Field(..., description="Configurable churn risk tier")
     model_version: str = Field(..., description="Registered/loaded model version")
-
-
-class ShapFeatureContribution(BaseModel):
-    """Individual feature SHAP contribution."""
-
-    feature: str
-    shap_value: float
-    transformed_value: float
 
 
 class ChurnExplanationResponse(BaseModel):
