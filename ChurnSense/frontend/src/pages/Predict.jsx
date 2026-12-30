@@ -20,8 +20,48 @@ const RISK_BADGE_STYLES = {
   High: "border-rose-400/40 bg-rose-500/20 text-white",
 };
 
+const FEATURE_PLAIN_LABELS = {
+  "Contract_Month-to-month": "Month-to-month plan",
+  "Contract_One year": "One-year plan",
+  "Contract_Two year": "Two-year plan",
+  tenure: "Time as a customer",
+  MonthlyCharges: "Monthly bill",
+  TotalCharges: "Total amount paid",
+  "InternetService_Fiber optic": "Fiber internet",
+  InternetService_DSL: "DSL internet",
+  InternetService_No: "No internet service",
+  OnlineSecurity_No: "No online security",
+  OnlineSecurity_Yes: "Has online security",
+  OnlineBackup_No: "No online backup",
+  OnlineBackup_Yes: "Has online backup",
+  DeviceProtection_No: "No device protection",
+  DeviceProtection_Yes: "Has device protection",
+  TechSupport_No: "No tech support",
+  TechSupport_Yes: "Has tech support",
+  StreamingTV_Yes: "Uses streaming TV",
+  StreamingTV_No: "No streaming TV",
+  StreamingMovies_Yes: "Uses streaming movies",
+  StreamingMovies_No: "No streaming movies",
+  "PaymentMethod_Electronic check": "Pays by e-check",
+  "PaymentMethod_Mailed check": "Pays by mail check",
+  "PaymentMethod_Bank transfer (automatic)": "Auto bank pay",
+  "PaymentMethod_Credit card (automatic)": "Auto card pay",
+  PaperlessBilling_Yes: "Uses paperless bills",
+  PaperlessBilling_No: "Uses paper bills",
+  Partner_Yes: "Has a partner",
+  Partner_No: "No partner",
+  Dependents_Yes: "Has family at home",
+  Dependents_No: "No family at home",
+  MultipleLines_No: "Only one phone line",
+  MultipleLines_Yes: "More than one phone line",
+  PhoneService_No: "No phone service",
+  PhoneService_Yes: "Has phone service",
+  SeniorCitizen: "Senior citizen",
+};
+
 function cleanFeatureLabel(name) {
-  return name.replace(/^(cat__|num__)/, "");
+  const raw = name.replace(/^(cat__|num__)/, "");
+  return FEATURE_PLAIN_LABELS[raw] || raw.replace(/_/g, ": ");
 }
 
 export default function Predict({ onPredictionSuccess }) {
@@ -150,10 +190,10 @@ export default function Predict({ onPredictionSuccess }) {
         <div className="space-y-6">
           <div className="rounded-lg border border-white/15 bg-[#0d213f]/80 p-5">
             <h2 className="text-sm font-semibold text-white">
-              SHAP Feature Contributions
+              Why did we get this result?
             </h2>
-            <p className="mt-1 text-xs text-white/65">
-              Positive values (red) increase churn risk; negative values (green) decrease churn risk.
+            <p className="mt-1 text-xs text-white/75">
+              Red bars push the chance of leaving up. Green bars pull it down.
             </p>
 
             {chartData.length > 0 ? (
@@ -174,9 +214,10 @@ export default function Predict({ onPredictionSuccess }) {
                     />
                     <Tooltip
                       contentStyle={{
-                        backgroundColor: "#061224",
+                        backgroundColor: "#0f3b7dff",
                         borderColor: "rgba(255,255,255,0.2)",
                         color: "#ffffff",
+                        borderRadius: "8px",
                       }}
                     />
                     <ReferenceLine x={0} stroke="rgba(255,255,255,0.5)" />
@@ -201,7 +242,7 @@ export default function Predict({ onPredictionSuccess }) {
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
             <div className="rounded-lg border border-white/15 bg-[#0d213f]/80 p-5">
               <h3 className="text-sm font-semibold text-white">
-                Features Increasing Churn Risk
+                Reasons they may leave
               </h3>
               {positive.length > 0 ? (
                 <ul className="mt-3 space-y-2 text-sm">
@@ -214,21 +255,21 @@ export default function Predict({ onPredictionSuccess }) {
                         {cleanFeatureLabel(item.feature)}
                       </span>
                       <span className="font-mono text-xs font-semibold">
-                        +{item.shap_value.toFixed(4)}
+                        +{item.shap_value.toFixed(2)}
                       </span>
                     </li>
                   ))}
                 </ul>
               ) : (
                 <p className="mt-3 text-sm text-white/65">
-                  No positive risk drivers for this record.
+                  Nothing is pushing this customer to leave.
                 </p>
               )}
             </div>
 
             <div className="rounded-lg border border-white/15 bg-[#0d213f]/80 p-5">
               <h3 className="text-sm font-semibold text-white">
-                Features Decreasing Churn Risk
+                Reasons they may stay
               </h3>
               {negative.length > 0 ? (
                 <ul className="mt-3 space-y-2 text-sm">
@@ -241,27 +282,31 @@ export default function Predict({ onPredictionSuccess }) {
                         {cleanFeatureLabel(item.feature)}
                       </span>
                       <span className="font-mono text-xs font-semibold">
-                        {item.shap_value.toFixed(4)}
+                        {item.shap_value.toFixed(2)}
                       </span>
                     </li>
                   ))}
                 </ul>
               ) : (
                 <p className="mt-3 text-sm text-white/65">
-                  No protective drivers for this record.
+                  No strong reasons to stay were found.
                 </p>
               )}
             </div>
           </div>
 
-          <div className="rounded-lg border border-white/15 bg-white/10 p-4 text-sm text-white">
-            <strong>Summary:</strong> Predicted{" "}
-            <strong>{explanation.predicted_churn === 1 ? "Churn" : "No Churn"}</strong>{" "}
-            ({(explanation.churn_probability * 100).toFixed(1)}% probability).{" "}
+          <div className="rounded-lg border border-white/15 bg-white/10 p-4 text-sm leading-relaxed text-white">
+            <strong>In short:</strong> This customer has a{" "}
+            <strong>{Math.round(explanation.churn_probability * 100)}%</strong>{" "}
+            chance of leaving, so they will{" "}
+            <strong>
+              {explanation.predicted_churn === 1 ? "likely leave" : "likely stay"}
+            </strong>
+            .{" "}
             {positive[0] &&
-              `Strongest risk driver: ${cleanFeatureLabel(positive[0].feature)}. `}
+              `The biggest reason to leave is: ${cleanFeatureLabel(positive[0].feature)}. `}
             {negative[0] &&
-              `Strongest protective driver: ${cleanFeatureLabel(negative[0].feature)}.`}
+              `The biggest reason to stay is: ${cleanFeatureLabel(negative[0].feature)}.`}
           </div>
         </div>
       )}

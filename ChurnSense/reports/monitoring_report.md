@@ -1,6 +1,6 @@
 # ChurnSense Feature Drift Monitoring Report
 
-- **Monitoring Timestamp (UTC):** `2026-12-30T19:24:23.016689+00:00`
+- **Monitoring Timestamp (UTC):** `2026-12-30T20:20:17.422933+00:00`
 - **Reference Dataset:** Original Training Split (X_train) (`4507` records)
 - **Monitored Dataset:** Held-out Validation Split (X_val - simulated incoming batch) (`1127` records)
 - **Features Monitored:** `19`

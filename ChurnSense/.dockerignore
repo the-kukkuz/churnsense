@@ -1,0 +1,36 @@
+# Git & environment
+.git/
+.gitignore
+.env
+.env.*
+.venv/
+venv/
+env/
+
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+*.log
+
+# Datasets & non-runtime directories
+data/
+*.csv
+*.parquet
+notebooks/
+reports/
+tests/
+frontend/
+mlruns/
+mlruns_store/
+mlartifacts/
+mlflow.db
+
+# Dev & docs
+*.md
+eda_analysis.py
+pytest.ini
+docker-compose.yml
+.dockerignore
+Dockerfile
