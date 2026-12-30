@@ -1,0 +1,50 @@
+{
+  "dataset_split": "test",
+  "test_rows": 1409,
+  "positive_class": 1,
+  "selected_model": "gradient_boosting",
+  "model_path": "C:\\VS\\churnsense\\ChurnSense\\artifacts\\model.pkl",
+  "saved_model_size_bytes": 149549,
+  "saved_model_size_kb": 146.04,
+  "metrics": {
+    "accuracy": 0.7991483321504613,
+    "precision": 0.6654545454545454,
+    "recall": 0.4893048128342246,
+    "f1": 0.5639445300462249,
+    "macro_f1": 0.7167348284163813,
+    "weighted_f1": 0.7884128889008903,
+    "roc_auc": 0.8444199023482912,
+    "prc_auc": 0.6586660347717951,
+    "confusion_matrix": [
+      [
+        943,
+        92
+      ],
+      [
+        191,
+        183
+      ]
+    ],
+    "confusion_matrix_labels": {
+      "negative": 0,
+      "positive_churn": 1
+    }
+  },
+  "latency": {
+    "single_customer": {
+      "runs": 100,
+      "mean_ms": 16.50380000064615,
+      "median_ms": 17.52664998639375,
+      "p95_ms": 21.030340003198944
+    },
+    "batch": {
+      "runs": 10,
+      "batch_size": 1409,
+      "mean_ms": 41.555289999814704,
+      "median_ms": 41.215350007405505,
+      "p95_ms": 44.119345012586564,
+      "per_customer_ms": 0.02949275372591533
+    },
+    "methodology": "Measured using time.perf_counter() on the persisted preprocessing+classifier pipeline (predict_proba + predict) after 5 single-row and 1 batch warm-up calls."
+  }
+}

@@ -1,0 +1,38 @@
+{
+  "dataset_split": "validation",
+  "validation_rows": 1127,
+  "positive_class": 1,
+  "random_state": 42,
+  "selected_model": "gradient_boosting",
+  "evaluated_models": {
+    "gradient_boosting": {
+      "accuracy": 0.8136645962732919,
+      "precision": 0.714975845410628,
+      "recall": 0.49498327759197325,
+      "f1": 0.5849802371541502,
+      "macro_f1": 0.7324214686914916,
+      "weighted_f1": 0.8016285773722844,
+      "roc_auc": 0.8522126896418012,
+      "prc_auc": 0.6695796711137003,
+      "confusion_matrix": [
+        [
+          769,
+          59
+        ],
+        [
+          151,
+          148
+        ]
+      ],
+      "confusion_matrix_labels": {
+        "negative": 0,
+        "positive_churn": 1
+      },
+      "model_path": "C:\\VS\\churnsense\\ChurnSense\\artifacts\\model.pkl"
+    }
+  },
+  "errors": {
+    "logistic_regression": "Model artifact not found in C:\\VS\\churnsense\\ChurnSense\\artifacts (Phase 4 only persisted the selected model 'gradient_boosting' to model.pkl).",
+    "random_forest": "Model artifact not found in C:\\VS\\churnsense\\ChurnSense\\artifacts (Phase 4 only persisted the selected model 'gradient_boosting' to model.pkl)."
+  }
+}
